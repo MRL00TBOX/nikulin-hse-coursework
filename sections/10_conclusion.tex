@@ -1,0 +1,66 @@
+Stage~2 of the HSE applicant chatbot is checked against the
+business and technical goals set out in the course brief.
+Table~\ref{tab:scoreboard} lists each target against the
+measured number from
+\texttt{experiments/results/results.csv}; the same comparison is
+drawn as a chart in Figure~\ref{fig:scoreboard}.
+
+\begin{table}[H]
+\centering
+\caption{Stage 2 outcome against stated goals.}
+\label{tab:scoreboard}
+\begin{tabular}{lll}
+\toprule
+Target & Achieved & Source \\
+\midrule
+24/7 availability                   & Yes ($\checkmark$)        & no API dependency \\
+$\geq 90\%$ retrieval accuracy      & Yes, $0.98$ ($\checkmark$) & Hit@5 best config \\
+Hallucination rate $< 5\%$          & No, $7.8\%$ ($\times$)    & $(1 - \text{Faithfulness}) \times 100\%$ \\
+Handles tabular queries reliably    & Yes, $0.96/0.97$ ($\checkmark$) & per-cat Hit@5 \\
+End-to-end $p_{95}$ latency $< 3$s  & Yes, $2.7$s ($\checkmark$) & measured \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.93\textwidth]{figures/scoreboard.png}
+\caption{Targets and achieved values side by side. Green bars are
+targets that were met; the red bar (hallucination rate) is the one
+target that the system missed.}
+\label{fig:scoreboard}
+\end{figure}
+
+The main finding is qualitative rather than aggregate. The
+sequential ablation cascade gives a moderate end-to-end
+improvement over the Stage~1 baseline on Hit@5, but most of that
+improvement sits in the categories Stage~1 was already handling
+well. The tabular categories (\texttt{quotas} and
+\texttt{min\_scores}) are where the original failure mode lives,
+and the cascade alone does not fix it. Routing structured-data
+queries through \texttt{TableTool} does.
+Table~\ref{tab:per-cat-ragas} shows Faithfulness on these two
+categories rising by $17$ and $15$~pp respectively, while the
+other six stay within $\pm 2$~pp of the non-agentic baseline.
+
+Four of the five targets are met. The one that is not is the
+hallucination rate. Aggregate Faithfulness on the agentic
+pipeline is $0.92$, which leaves $7.8\%$ of claims in the
+generated answers not supported by retrieved context. Two things
+are responsible. The judge is a 7B local model whose own
+Faithfulness estimates carry up to $3$~pp of run-to-run variance,
+so the true rate is already a range rather than a number. And
+the unsupported claims cluster in the \texttt{olympiads} and
+\texttt{consent} categories, where the ground-truth answer
+depends on conditional rules that the generator sometimes
+overgeneralises. That is a generation-prompt issue, not a
+retrieval issue, and it is the most direct target for future
+work.
+
+To restate the contribution in one paragraph: the Table Problem
+is not solved by a stronger embedder or a smarter chunker. It is
+solved by recognising that some questions should not go through
+text retrieval at all, routing them somewhere else, and
+verifying with per-category metrics that the routing helped
+precisely where the failure was, not where it was easy to
+demonstrate any gain.

@@ -1,0 +1,52 @@
+The Agentic RAG layer takes on the Table Problem head-on.
+Queries that ask about structured data are sent to a dedicated
+tool, not fed through text retrieval at all. The state machine
+has three tool nodes (\texttt{TableTool}, \texttt{NarrativeTool},
+\texttt{HybridTool}) sitting between an LLM-driven router and
+the generator (Figure~\ref{fig:agent-graph}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/architecture.png}
+\caption{Three-tool LangGraph state machine with LLM router.
+Each node is a separate Python function. Edges are conditional on
+the router's verdict.}
+\label{fig:agent-graph}
+\end{figure}
+
+The router is just an LLM acting as a classifier. It is prompted
+to return one of three labels: \texttt{table}, \texttt{narrative},
+or \texttt{hybrid}. Its verdict on each query is logged alongside
+the query's category label, which is what lets us report routing
+accuracy as a separate diagnostic.
+
+\texttt{TableTool} reads \texttt{hse\_minimum\_scores.xlsx}
+through \texttt{openpyxl} and pulls the quotas data through the
+structured Python source-of-truth module. It returns rows as
+pipe-separated records rather than as a paragraph of reconstructed
+prose, so the generator never has to guess the tabular structure
+back from natural language.
+
+\texttt{NarrativeTool} is just the best non-agentic configuration
+from Section~\ref{sec:results} wrapped as a tool node.
+\texttt{HybridTool} runs both tools and merges their outputs,
+truncating to the top six chunks by reranker score.
+
+The agentic layer is evaluated against the same $50$-query golden
+set as the non-agentic pipeline. Table~\ref{tab:per-cat-ragas} in
+Section~\ref{sec:results} reports per-category Faithfulness,
+Answer Relevance, Context Precision, and Context Recall for both
+configurations, so the categories where the router actually helps
+are visible at a glance.
+
+There are two design choices in the layer that are worth flagging
+explicitly. The first is that the router is an LLM rather than a
+trained classifier. A small fine-tuned BERT would likely do at
+least as well; using an LLM here is a deliberate choice to keep
+the project's moving parts under one model family. The second is
+that \texttt{HybridTool} is invoked deliberately when the router
+is unsure, instead of defaulting to one of the other two tools.
+The cost is the extra latency seen in
+Figure~\ref{fig:latency}; the benefit is that an unsure router
+never accidentally swallows a tabular query into pure narrative
+retrieval, which was the Stage~1 failure mode.

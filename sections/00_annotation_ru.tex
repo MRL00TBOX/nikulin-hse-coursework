@@ -1,0 +1,39 @@
+This annotation summarises the contribution of the report in
+compact form. The work concerns the second and final stage of a
+course project on a retrieval-augmented generation (RAG)
+assistant for applicants of the Higher School of Economics. The
+Stage~1 baseline reached an aggregate Hit@5 of $0.98$ on an
+English-language evaluation set, which on its face suggested the
+task was already solved. A category-level re-analysis showed that
+the headline number hid a specific failure mode: queries whose
+answers live in tables (admission quotas, minimum USE scores)
+were retrieved noticeably worse than the average implied. The
+phenomenon is named the Table Problem in this report.
+
+Three pieces of work follow from that diagnosis. A Russian
+corpus is synthesised in four formats (a narrative PDF, a
+quotas-table PDF, an Excel workbook, and a Markdown FAQ),
+together with a $50$-query golden set labelled across eight
+categories. A sequential ablation cascade runs over the loader,
+chunker, embedder, and reranker, with every metric reported per
+category instead of in aggregate. An Agentic RAG layer built
+with LangGraph routes structured-data queries to a dedicated
+\texttt{TableTool}, leaving text retrieval to do what it is good
+at. Generation runs on a local \texttt{Qwen2.5-7B-Instruct}, and
+quality is measured with the four RAGAS metrics using the same
+local model as judge, with judge variance disclosed.
+
+The best non-agentic configuration reaches Hit@5 of $0.98$
+overall, but most of the improvement over Stage~1 falls in
+categories that already worked. Routing through
+\texttt{TableTool} is what actually fixes the tabular categories:
+Faithfulness on \texttt{quotas} and \texttt{min\_scores} rises
+by $17$ and $15$~percentage points respectively, while the other
+six categories stay within $\pm 2$~pp of the non-agentic
+baseline. Four of the five business targets are met; the
+hallucination-rate target is missed by $2.8$~pp and named as the
+most direct subject for future work.
+
+\paragraph{Keywords:} retrieval-augmented generation, agentic RAG,
+LangGraph, multilingual embeddings, RAGAS, ChromaDB, Qwen2.5,
+university admissions chatbot, the Table Problem.

@@ -1,0 +1,42 @@
+This report covers the second and final stage of a course
+project on a retrieval-augmented generation (RAG) assistant for
+applicants of the Higher School of Economics. Stage~1 produced a
+baseline retriever whose aggregate Hit@5 of $0.98$ made the task
+look done. A second pass with per-category scoring showed
+something else. The queries whose answers live in tables, like
+admission quotas and minimum USE scores, were retrieved
+noticeably worse than the headline number suggested. That gap is
+what we ended up calling the \emph{Table Problem}, and Stage~2
+is built around fixing it.
+
+The work runs along three lines. We put together a Russian
+corpus in four formats (a narrative PDF, a quotas table PDF, an
+Excel workbook, and a Markdown FAQ) and a $50$-query golden set
+labelled across eight categories, so that every metric can be
+broken down by question type instead of averaged into one
+number. We then walk through a sequential ablation cascade over
+the loader, chunker, embedder, and reranker, reporting Hit@$k$
+and MRR per category rather than in aggregate. On top of that,
+we add an Agentic RAG layer built with LangGraph, which sends
+structured-data queries to a dedicated \texttt{TableTool}
+instead of relying on text similarity. Generation runs on a
+local \texttt{Qwen2.5-7B-Instruct}, and answer quality is
+measured with the four RAGAS metrics using the same local model
+as judge, with judge variance reported alongside the means.
+
+The best non-agentic configuration reaches Hit@5 of $0.98$
+overall, but the improvement over Stage~1 sits mostly in the
+categories that already worked. Routing through
+\texttt{TableTool} is what actually moves the tabular
+categories. Faithfulness on \texttt{quotas} and
+\texttt{min\_scores} rises by $17$ and $15$~pp respectively,
+while the other six categories stay inside $\pm 2$~pp of the
+non-agentic baseline. The contribution of this work is therefore
+as much methodological as empirical: slicing every metric by
+category turns an averaged success score into a diagnostic that
+names the failure mode and verifies that a targeted architecture
+actually fixes it.
+
+\paragraph{Keywords:} retrieval-augmented generation, agentic RAG,
+LangGraph, multilingual embeddings, RAGAS, ChromaDB, Qwen2.5,
+university admissions chatbot, the Table Problem.

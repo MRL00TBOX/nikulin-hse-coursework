@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+chroma_db_experiments/
+chroma_db_stage2/
+experiments/results/*.csv
+experiments/results/runlogs/*.jsonl
+data/synthesized/*.pdf
+data/synthesized/*.xlsx
+data/synthesized/*.md
+data/golden_dataset_ru.jsonl
+.env
+.pytest_cache/
+*.egg-info/
+*.html
+.DS_Store

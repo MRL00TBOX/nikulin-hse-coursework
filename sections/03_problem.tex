@@ -1,0 +1,51 @@
+From the admissions office the problem looks like a backlog.
+Between mid-June and mid-August the same handful of questions
+arrive in many slightly different wordings: when documents have to
+be filed, what minimum scores a programme expects, how many seats
+sit under each quota, whether an Olympiad winner can skip a
+specific exam, who is eligible for a dormitory, which discount
+tier covers the top of the rated commercial list. The
+applicant-side view is the mirror image. Answers come slowly,
+because the volume of repetition crowds out the cases that need a
+human to actually read them.
+
+So the technical problem is to put a Russian-language retrieval
+assistant in front of those questions, available around the clock,
+with end-to-end latency low enough for a chat to feel responsive
+and a hallucination rate low enough to be trusted. The course
+brief turned that into a set of concrete targets, and Stage~2
+inherits them as the things it must hit.
+
+\begin{itemize}
+\item Availability: $24/7$, with no dependency on paid external APIs
+      that might be paused or throttled during the admissions
+      window.
+\item Retrieval accuracy of at least $90\%$ Hit@5 on the golden
+      evaluation set.
+\item Hallucination rate below $5\%$, measured as
+      $(1 - \text{Faithfulness}) \times 100\%$.
+\item Reliability on tabular queries (quotas, minimum scores) on
+      par with reliability on narrative-text queries. This is the
+      target Stage~1 quietly missed.
+\item End-to-end $p_{95}$ latency under $3$~s on commodity
+      hardware.
+\end{itemize}
+
+The point of Stage~2 is not to restate these targets but to show
+empirically which architectural decisions move which target by
+how much. The diagnostic that does the connecting is the
+per-category metric slicing. Section~\ref{sec:results} reports the
+measurements, and Section~\ref{sec:conclusion} checks the final
+system against each target one by one.
+
+The user-facing scope of the system is also worth naming
+explicitly. The assistant is for prospective applicants of the
+Bachelor's programme «Data Science and Business
+Analytics»~\cite{hse_dsba} and adjacent CS bachelor's programmes,
+with the source documents drawn from the published 2025/2026
+admission rules~\cite{hse_admission2026}. Out of scope: account
+management, payment processing, anything that requires personal
+data of the applicant. Out of scope on purpose: questions that the
+admissions office is required to escalate to a human under
+existing rules, which the assistant should always recognise and
+hand off rather than answer.

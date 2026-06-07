@@ -1,0 +1,119 @@
+\documentclass[14pt,a4paper]{extarticle}
+
+% --- Encoding & languages (Cyrillic + Latin) -------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1,T2A]{fontenc}
+\usepackage{lmodern}
+\usepackage[russian,english]{babel}
+
+% --- GOST-style layout & typography ----------------------------------------
+\usepackage{geometry}
+\geometry{left=30mm,right=15mm,top=20mm,bottom=20mm}
+\usepackage{microtype}
+\usepackage{setspace}
+\onehalfspacing
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{0pt}
+
+% --- Tables, figures, math -------------------------------------------------
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,labelsep=period}
+\usepackage{amsmath}
+\usepackage{amssymb}
+
+% --- Diagrams --------------------------------------------------------------
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
+
+% --- Links -----------------------------------------------------------------
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  citecolor=black,
+  urlcolor=blue,
+  pdftitle={Development of an Intelligent Chatbot for University Applicants Based on RAG Systems},
+  pdfauthor={Nikulin Maksim},
+}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{0.5cm}
+{\scshape\large National Research University\par}
+{\scshape\large Higher School of Economics\par}
+\vspace{0.4cm}
+{\large Faculty of Computer Science\par}
+{\large Bachelor's Programme ``Data Science and Business Analytics''\par}
+\vfill
+{\large Course Project Report\par}
+{\normalsize (final stage)\par}
+\vspace{0.8cm}
+{\LARGE\bfseries Development of an Intelligent Chatbot\\[0.3em]
+for University Applicants Based on RAG Systems\par}
+\vfill
+\begin{flushright}\begin{minipage}{0.6\textwidth}\raggedright
+\textbf{Fulfilled by the student:}\\Group DSBA243, 2nd year\\Nikulin Maksim\\[1.2em]
+\textbf{Scientific supervisor:}\\Andreeva Darya Alexandrovna\\
+Senior Neural Network Engineer\\LLC ``IT X5 Technologies''
+\end{minipage}\end{flushright}
+\vfill
+{\large Moscow, 2026\par}
+\end{titlepage}
+
+\section*{Abstract}\addcontentsline{toc}{section}{Abstract}
+\input{sections/00_abstract.tex}
+
+\begin{otherlanguage}{russian}
+\section*{Аннотация}\addcontentsline{toc}{section}{Аннотация}
+\input{sections/00_annotation_ru.tex}
+\end{otherlanguage}
+
+\clearpage
+\tableofcontents
+\clearpage
+
+\section{Introduction}\label{sec:intro}
+\input{sections/01_introduction.tex}
+
+\section{Literature Review and Comparative Analysis of Methods}\label{sec:lit}
+\input{sections/02_literature.tex}
+
+\section{Problem Statement and Business Goals}\label{sec:problem}
+\input{sections/03_problem.tex}
+
+\section{Stage 1 Baseline Recap}\label{sec:baseline}
+\input{sections/04_baseline.tex}
+
+\section{Dataset Description}\label{sec:dataset}
+\input{sections/05_dataset.tex}
+
+\section{Stage 2 Methodology}\label{sec:method}
+\input{sections/06_methodology.tex}
+
+\section{Experimental Results}\label{sec:results}
+\input{sections/07_results.tex}
+
+\section{Agentic RAG Architecture}\label{sec:agentic}
+\input{sections/08_agentic.tex}
+
+\section{Threats to Validity}\label{sec:threats}
+\input{sections/09_threats.tex}
+
+\section{Conclusion}\label{sec:conclusion}
+\input{sections/10_conclusion.tex}
+
+\section{Future Work}\label{sec:future}
+\input{sections/11_future_work.tex}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\addcontentsline{toc}{section}{References}
+
+\end{document}

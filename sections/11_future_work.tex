@@ -1,0 +1,32 @@
+Three concrete extensions follow from where Stage~2 lands.
+
+The first is to replace the synthesised corpus with real HSE
+admission documents and a properly anonymised sample of applicant
+chat transcripts. That removes the largest threat to validity from
+Section~\ref{sec:threats}. The pipeline is already structurally
+ready for the substitution; only what sits inside
+\texttt{data/synthesized/} actually changes. As a side benefit, a
+real transcript sample would give the first measurement of how
+applicants actually phrase their questions, instead of the
+authors' guess at it.
+
+The second is to swap the Qwen-as-judge setup for a larger model
+(\texttt{gpt-4o} or \texttt{claude-3.5-sonnet}) on the evaluation
+side, while keeping the local pipeline for production. That
+separates evaluation rigour from deployment cost, which were
+collapsed into the same model here only because the budget made
+it necessary. A stronger judge would also let us trust the
+hallucination-rate measurement enough to chase the $5\%$ target
+directly.
+
+The third is to grow the agentic layer with a third structured
+tool over the academic calendar (dates and deadlines), so that
+the \texttt{deadlines} category gets the same structured
+treatment as quotas and minimum scores. The routing diagnostic
+already suggests that calendar queries trigger the same
+table-style phrasings the router picks up correctly; the only
+thing missing is the corresponding tool behind it. Beyond that
+there is room for a question-rewriting step in front of the
+router for paraphrased queries, which would close the last four
+misroutes from Figure~\ref{fig:router} without adding any new
+tools.

@@ -1,0 +1,95 @@
+Retrieval-augmented generation has become the default way to keep
+a large language model honest when the right answer lives in a
+known set of documents \cite{lewis2020rag,gao2024ragsurvey}. The
+pattern itself is familiar. Pull the top-$k$ chunks by dense
+similarity, paste them into the prompt, and let the generator
+answer from that context. Whether the end result is actually
+reliable depends mostly on two decisions made before any query
+arrives, plus one made at query time. The first two are how the
+documents are chunked and which embedder turns text into vectors.
+The third is whether a cross-encoder reranker sits on top of the
+dense candidates~\cite{nogueira2019passage}.
+
+The earlier generation of retrievers leaned on lexical scoring
+\cite{robertson2009bm25,manning2008ir} and on dense models trained
+specifically for question answering~\cite{karpukhin2020dpr}.
+Sentence-BERT~\cite{reimers2019sbert} popularised the idea of
+encoding queries and passages into a shared space with a
+contrastive objective. The Transformer architecture that all of
+these rest on was first introduced for translation~\cite{vaswani2017attention};
+modern retrieval encoders are usually compact bidirectional
+descendants of it.
+
+Among the multilingual embedders that have appeared in the last
+couple of years, two are immediately relevant here. The E5
+family~\cite{e5_2024}, of which \texttt{multilingual-e5-large} is
+the most widely used size, is trained with a contrastive
+objective and expects an explicit \texttt{query:} or
+\texttt{passage:} prefix at encoding time. The BGE-M3 model from
+BAAI~\cite{bge_m3_2024} packs dense, sparse, and multi-vector
+retrieval into a single backbone, and the authors mention Russian
+as one of the training languages, which matters here. There is
+also the lighter \texttt{paraphrase-multilingual-MiniLM-L12-v2},
+which gives up representational quality for roughly a tenfold
+reduction in encoding time. Whether that trade is worth taking is
+exactly the kind of question the cascade in
+Section~\ref{sec:results} answers with numbers. ColBERT-style late
+interaction~\cite{khattab2020colbert} is an alternative that
+trades dense embedding similarity for finer-grained scoring; we do
+not test it here because the indexing footprint would not fit the
+target deployment.
+
+Chunking has three styles worth contrasting. Recursive character
+splitting is the one Stage~1 used: language-agnostic, simple,
+gives predictable chunk lengths because the budget is in
+characters. Semantic chunking detects topic boundaries using an
+embedding model. The catch is that the chunker now depends on an
+embedder, which would muddy a comparison between embedders if we
+let it. I pin its internal embedder to \texttt{e5-large}
+regardless of which embedder is being benchmarked, so the chunker
+axis stays independent. Header-aware splitting follows the
+structure of the source document, which works for the Markdown
+FAQ but does not apply to a PDF parsed as flat text.
+
+The reranker choice deviates from what the original brief asked
+for, and the reason is worth explaining. The brief named
+\texttt{cross-encoder/ms-marco-MiniLM-L-6-v2}. That model was
+trained on English MS~MARCO and treats Russian queries as
+essentially noise: in the preliminary runs its rankings were close
+to random. The replacement is \texttt{BAAI/bge-reranker-v2-m3}, a
+multilingual cross-encoder by the same team that produced the
+\texttt{bge-m3} embedder. The substitution is forced by the
+language, not a matter of taste.
+
+For evaluation I use the four metrics in RAGAS~\cite{ragas2023}:
+Faithfulness, Answer Relevance, Context Precision, and Context
+Recall. The protocol relies on an LLM as judge, which means the
+choice of judge model leaks into the scores. The original paper
+used \texttt{gpt-4}; later work has reported noisier Faithfulness
+verdicts when the judge is a sub-14B local
+model~\cite{ji2023hallucination}. The local
+\texttt{Qwen2.5-7B-Instruct} I use here falls into that category,
+so every RAGAS number in this report is shown as
+mean~$\pm$~standard~deviation across two
+\texttt{temperature~=~0} runs. Section~\ref{sec:threats} revisits
+the consequences.
+
+The agentic side of the literature is shorter. Systems that hook
+function-calling or tool use into the retrieval loop are now
+common when the answer simply does not live in unstructured
+text~\cite{schick2023toolformer,yao2023react}.
+LangGraph~\cite{langgraph2024} models the whole thing as a state
+machine, which makes the architecture easier to draw and easier to
+debug. I adopt LangGraph for the agentic layer in
+Section~\ref{sec:agentic}. GraphRAG~\cite{edge2024graphrag}
+explores a different direction (entity-level graph extraction);
+it is closer to summarisation than to factoid QA and is left out
+of the scope here.
+
+Most published RAG benchmarks compare aggregates, which is the
+same trap Stage~1 fell into. The angle this work adds is the
+per-category slicing: every metric is broken down by the kind of
+question being asked, so the failure modes have nowhere to hide.
+The agentic layer is then evaluated against the categories it is
+designed to fix, not against a global average that would smear
+the effect out.

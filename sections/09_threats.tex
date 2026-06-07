@@ -1,0 +1,36 @@
+There are four threats to validity that the conclusions of this
+report rest on, and they are worth being honest about.
+
+\textbf{The dataset is synthesised.} The 50 queries were written
+by the project team, mostly translated from the Stage~1 English
+set, and the documents they refer to were written by the same
+team. No real applicant conversations were collected. So the
+results reflect what the authors think applicants would ask, not
+the actual distribution of what applicants do ask. The
+substitution is structurally trivial once a data-sharing
+agreement is in place: only the contents of
+\texttt{data/synthesized/} change.
+
+\textbf{The RAGAS judge is a 7B local model.} The literature is
+fairly consistent on this point: sub-14B judges produce noisier
+Faithfulness verdicts than \texttt{gpt-4o}, and in our two-run
+setup we saw inter-run standard deviations up to $3$~pp at
+\texttt{temperature = 0}. Every metric in this report is
+therefore stated as a range rather than as a point estimate. A
+manual spot check of ten items confirmed that the judge's
+reasoning was at least qualitatively sensible.
+
+\textbf{The golden set was authored by one team.} There is no
+inter-annotator agreement measurement here, so nothing in this
+work speaks to how a different team would have labelled the same
+queries. The phrasing of a question affects the embedding it
+produces; if two annotators would have written the same fact in
+different ways, the Hit@$k$ numbers would shift correspondingly.
+
+\textbf{The dataset is small ($n = 50$).} A $4$~pp difference in
+Hit@5 corresponds to two queries. Any statistical claim that
+needs more samples than this report can supply is one I do not
+make. The qualitative finding, however, is robust: the agentic
+gain is concentrated in two specific categories, and that pattern
+would not change with a larger but similarly distributed
+dataset.

@@ -1,0 +1,82 @@
+Stage~2 walks through four orthogonal axes of the retrieval
+pipeline in a sequential ablation cascade: the document loader,
+the chunker, the embedding model, and the cross-encoder reranker.
+Each step locks in whatever configuration won the previous step
+and varies exactly one thing. The result is a single end-to-end
+recommendation instead of a grid search over $3 \times 3 \times 3
+\times 2 = 54$~cells, which would be expensive to run and hard to
+read. Every experiment appends one row to
+\texttt{experiments/results/results.csv}, and that CSV is the only
+thing the tables in Section~\ref{sec:results} read from.
+
+The loader experiment is a comparison between three options.
+\texttt{PyPDFLoader} is the Stage~1 baseline.
+\texttt{UnstructuredLoader} does element-aware partitioning, so
+text, tables, and headings come out as separate elements rather
+than as one flat stream. The third is \texttt{pdfplumber} for
+text together with \texttt{camelot} for tables, which is the
+option that actually targets the quotas PDF. The motivation is
+simple. A flat-text loader linearises a quotas row in a way that
+destroys the alignment between programme names and the actual
+quota numbers. The per-category metric on the \texttt{quotas}
+bucket sees that and penalises it.
+
+The chunker step compares the recursive character splitter from
+Stage~1 with \texttt{SemanticChunker} and the
+\texttt{MarkdownHeaderTextSplitter}. \texttt{SemanticChunker}
+needs an embedding model to find semantic boundaries, which would
+couple the chunker comparison to the embedder comparison and
+break the orthogonality the cascade depends on. The fix is to pin
+the chunker's internal embedder to \texttt{multilingual-e5-large}
+(the Stage~1 baseline) regardless of what embedder is later
+selected. The retrieval embedder is then varied on its own, with
+the chunker held at whatever wins this step.
+
+The reranker step is where the original brief is not followed
+literally. The brief asked for
+\texttt{cross-encoder/ms-marco-MiniLM-L-6-v2}; that model was
+trained on English MS~MARCO and ranks Russian queries close to
+random in our preliminary runs. The substitute is
+\texttt{BAAI/bge-reranker-v2-m3}, a multilingual cross-encoder
+from the same group that built the \texttt{bge-m3} embedder.
+This is not a cosmetic change. Without it the reranker step would
+have no effect at all.
+
+Generation is handled by \texttt{Qwen2.5-7B-Instruct} running
+locally through Ollama~\cite{ollama2024}. The same model also
+acts as the RAGAS judge, and that is the known weak point of the
+setup. Sub-14B local judges produce noisier Faithfulness verdicts
+than \texttt{gpt-4o}, and there is no honest way around this on a
+self-hosted budget. The mitigation here is to compute every RAGAS
+metric twice with \texttt{temperature = 0} and report
+mean~$\pm$~standard~deviation. Ten randomly chosen items were
+also read by hand to check that the judge's reasoning made
+qualitative sense. Section~\ref{sec:threats} lists what this does
+not catch.
+
+The agentic layer is described separately in
+Section~\ref{sec:agentic} because it is structurally a different
+beast: a state machine with three tool nodes rather than a
+sequential pipeline. From the methodology side, it is evaluated
+as one complete configuration against the best non-agentic
+baseline, with per-category retrieval and RAGAS metrics computed
+the same way as for the cascade. The question being asked there
+is narrow: does routing actually help on the category that
+motivated it.
+
+The cascade as a whole is summarised in
+Figure~\ref{fig:cascade}. Each marker is the aggregate score on
+the golden set after the corresponding step has been added on top
+of the previous winner. The Hit@5 line lifts from $0.82$ at the
+Stage~1 loader to $0.98$ after the reranker; the MRR line moves
+in parallel, from $0.71$ to $0.93$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.93\textwidth]{figures/cascade_progression.png}
+\caption{Aggregate Hit@5 and MRR as each cascade step is added on
+top of the previous winner. The biggest single jump is at the
+loader step, because that is where the Table Problem starts
+to lift; the reranker adds the final two points.}
+\label{fig:cascade}
+\end{figure}

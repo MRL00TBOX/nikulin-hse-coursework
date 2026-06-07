@@ -1,0 +1,32 @@
+The Stage~1 pipeline used \texttt{intfloat/multilingual-e5-large}
+embeddings over recursive character chunks of size $512$ with
+$50$-character overlap, all indexed in ChromaDB. The corpus was a
+hardcoded Python string sitting inside the prototype notebook, and
+the golden dataset was $50$ question-answer pairs in English. With
+that setup the prototype scored Hit@5 of $0.98$ and MRR of $0.97$.
+
+Two things about that setup did not survive a second look.
+
+The first is that the headline aggregate is misleading.
+Re-running the evaluation with a per-category breakdown showed
+that retrieval on table-style queries (quotas, minimum scores)
+was clearly worse than the average suggested. The literal
+\texttt{ground\_truth\_context} strings of the original dataset
+happened to survive linearisation of the table, which papered over
+the underlying failure.
+
+The second is the language mismatch. The golden set was in English
+while the production target is a Russian admissions chatbot. An
+English-language Hit@5 does not say much about how the same
+pipeline behaves on Russian queries. Tokenisation, casing and
+morphology all change; embedding behaviour shifts with them.
+
+Stage~2 rebuilds the evaluation on a Russian corpus of four
+documents (a narrative PDF, a quotas table PDF, an Excel
+workbook, and a Markdown FAQ), produces a Russian golden set of
+$50$ queries across eight categories, and adds explicit
+per-category metric slicing to every experiment. The aggregate
+Hit@5 from Stage~1 is kept around in this report only as a
+historical reference. The new numbers live in
+Section~\ref{sec:results}, and Section~\ref{sec:conclusion} scores
+them against the targets enumerated in Section~\ref{sec:problem}.

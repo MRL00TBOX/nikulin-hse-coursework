@@ -1,0 +1,85 @@
+Every summer the admissions office at HSE receives the same handful
+of questions in many slightly different forms. When is the
+deadline. What is the minimum score for this programme. How many
+seats are open under the special quota. Who qualifies for a
+dormitory. Which discount tier covers the top 10\%~of the rated
+commercial list. The list is short and most of the answers already
+sit in published documents, but the channels through which
+applicants ask the questions (chat, email, phone) are slow and
+overloaded during the campaign window.
+
+Stage~1 of this project investigated whether a retrieval-augmented
+generation pipeline could shoulder some of that load. The result
+was a baseline using \texttt{intfloat/multilingual-e5-large}
+embeddings over recursive character chunks, indexed in ChromaDB
+\cite{chroma2024}. Aggregate Hit@5 came out to $0.98$, and the
+prototype answered free-form Russian questions in roughly two
+seconds on commodity hardware. On the headline number the task
+looked solved.
+
+That headline number was the first thing I sliced when Stage~2
+began. With a per-category breakdown the picture changed. Anything
+that lived in a table, like the quota counts in
+\texttt{hse\_quotas\_table.pdf} or the minimum USE scores in
+\texttt{hse\_minimum\_scores.xlsx}, was retrieved noticeably worse
+than the global average suggested. Averaging hid the gap. The
+literal \texttt{ground\_truth\_context} strings from the original
+golden set also happened to survive linearisation of the table,
+which made the underlying failure invisible from the headline. The
+gap is what Stage~2 actually works on, and the rest of this report
+chases it down to one architectural decision.
+
+There are three pieces of work behind the report. The corpus is a
+Russian one, written from a single Python source of truth: a
+multi-page narrative PDF of admission rules, a quotas table
+rendered as a landscape PDF with merged headers, an Excel workbook
+of minimum scores, and a Markdown FAQ. Sizes and chunk counts for
+each format are shown in Figure~\ref{fig:corpus}.
+
+The methodology is a sequential ablation cascade over four axes of
+the pipeline. Each step locks in the winner of the previous step
+and varies one dimension: loader, then chunker, then embedder, then
+reranker. Every metric is reported per question category rather
+than as a single average, so the failure modes have no place to
+hide. On top of that sits an Agentic RAG layer built with
+LangGraph~\cite{langgraph2024}: queries that ask about structured
+data are routed to a \texttt{TableTool} backed by \texttt{pandas},
+queries that ask about narrative text go through the regular dense
+pipeline, and the rest go through a hybrid path. Evaluation uses
+Hit@$k$ and MRR for retrieval and the four RAGAS metrics for
+generation, with a local \texttt{Qwen2.5-7B-Instruct}~\cite{qwen25_2024}
+judge whose run-to-run variance is reported alongside the means.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/corpus_overview.png}
+\caption{The synthesised corpus. Sizes on disk (KB) and chunks
+contributed to the ChromaDB index, after the best loader and chunker
+configuration from Section~\ref{sec:results}.}
+\label{fig:corpus}
+\end{figure}
+
+\paragraph{Source code.} All Python code that produced the
+measurements, figures, and the PDF itself is published in the
+public repository at
+\url{https://github.com/MRL00TBOX/nikulin-hse-coursework}.
+The repository is structured to mirror the report: the
+\texttt{experiments/} package holds the cascade scripts in the
+order they appear in Section~\ref{sec:method}, \texttt{figures/}
+holds the plotting code, and the merged Jupyter notebook
+\texttt{NIKULIN\_HSE\_COURSEWORK.ipynb} is the executable
+walk-through.
+
+The rest of the document is organised as follows.
+Section~\ref{sec:lit} walks through the literature on retrieval,
+chunking, rerankers, and RAGAS, and positions the present work
+against it. Section~\ref{sec:problem} restates the business problem
+and the technical targets that follow from it.
+Section~\ref{sec:baseline} recaps the Stage~1 baseline so the
+Stage~2 deltas have a reference point.
+Sections~\ref{sec:dataset} and~\ref{sec:method} describe the dataset
+and the methodology. Section~\ref{sec:results} reports the measured
+numbers, Section~\ref{sec:agentic} details the agentic layer,
+Section~\ref{sec:threats} lists the threats to validity, and
+Sections~\ref{sec:conclusion} and~\ref{sec:future} score the system
+against the targets and lay out what comes next.

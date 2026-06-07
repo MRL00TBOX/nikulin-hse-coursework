@@ -1,0 +1,79 @@
+The evaluation dataset for Stage~2 is $50$ question and answer
+pairs in Russian, split across eight categories:
+\texttt{deadlines}, \texttt{min\_scores}, \texttt{quotas},
+\texttt{olympiads}, \texttt{achievements}, \texttt{dormitory},
+\texttt{discounts}, and \texttt{consent}. Each row carries the
+question itself, a short ground-truth answer, the literal context
+substring that is expected to show up among the retrieved chunks,
+the source document, the source section, and a category label.
+
+The category breakdown is shown in
+Figure~\ref{fig:golden-pie}. The split is intentionally uneven.
+\texttt{min\_scores}, \texttt{quotas} and \texttt{consent} get
+seven queries each, because those are the categories where users
+ask several variants of the same factual question (different
+programmes, different quota types, different consent edges).
+\texttt{dormitory} only gets five, because most dormitory
+questions converge on the same handful of facts.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{figures/golden_distribution.png}
+\caption{Distribution of golden queries by category.
+The seven-query buckets are exactly the categories where applicants
+ask the same question several different ways.}
+\label{fig:golden-pie}
+\end{figure}
+
+The corpus that the dataset sits on top of is four documents, all
+written in Russian. There is a multi-page narrative PDF of
+admission rules (\texttt{hse\_admission\_rules.pdf}), a quotas
+table in landscape PDF with merged headers
+(\texttt{hse\_quotas\_table.pdf}), an Excel workbook of minimum
+USE scores and individual-achievement points
+(\texttt{hse\_minimum\_scores.xlsx}), and a Markdown FAQ
+(\texttt{hse\_faq.md}). The four formats stress different parts of
+the pipeline. The narrative PDF is for the chunkers to argue over.
+The table PDF and the Excel workbook are exactly the kind of
+input that produced the Table Problem in Stage~1. The Markdown
+FAQ is where the \texttt{MarkdownHeaderTextSplitter} actually has
+real headings to work with.
+
+All factual content for every document and for every gold answer
+comes from a single Python module
+(\texttt{experiments/pipeline/knowledge.py}). The document
+generators import from it, the golden-dataset generator imports
+from it, so the drift that normally creeps in between a
+synthesised corpus and its synthetic queries is closed off at the
+source. The whole synthesis pipeline is deterministic. Running
+\texttt{python -m experiments.00\_data\_synthesis} regenerates
+the corpus and the golden set from that one module.
+
+One thing to be clear about: the data is synthesised, not
+collected from real applicant conversations. The Stage~1 plan
+asked for a manual collection from admissions-office channels,
+but the data-sharing agreement was not in place at the time of
+writing. That is a stated limitation and
+Section~\ref{sec:threats} returns to it.
+
+\begin{table}[H]
+\centering
+\caption{Composition of the golden dataset.}
+\label{tab:dataset}
+\begin{tabular}{lcl}
+\toprule
+Category & Queries & Example \\
+\midrule
+\texttt{deadlines}    & 6 & «Когда начинается приёмная кампания?» \\
+\texttt{min\_scores}  & 7 & «Какой минимальный балл по математике для ПИ?» \\
+\texttt{quotas}       & 7 & «Сколько мест по особой квоте на Анализе данных?» \\
+\texttt{olympiads}    & 6 & «Нужно ли победителю ВсОШ подтверждать БВИ?» \\
+\texttt{achievements} & 6 & «Сколько баллов даёт значок ГТО?» \\
+\texttt{dormitory}    & 5 & «Кому предоставляется общежитие?» \\
+\texttt{discounts}    & 6 & «Какая скидка положена при попадании в 10\%?» \\
+\texttt{consent}      & 7 & «Сколько раз можно менять согласие?» \\
+\midrule
+Total & 50 & \\
+\bottomrule
+\end{tabular}
+\end{table}

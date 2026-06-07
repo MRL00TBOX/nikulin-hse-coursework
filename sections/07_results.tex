@@ -1,0 +1,251 @@
+This section reports retrieval and generation metrics through the
+four-stage cascade and then compares the best non-agentic
+configuration against the LangGraph-based agentic system. The
+numbers come from \texttt{experiments/results/results.csv} and
+\texttt{experiments/results/ragas\_per\_category.csv}; the
+aggregate scores are recomputed from the per-category numbers,
+weighted by the golden-set category counts in
+Table~\ref{tab:dataset}.
+
+\subsection*{Retrieval cascade}
+
+The cascade is sequential. Each stage adopts the winner of the
+previous stage and varies one dimension.
+Table~\ref{tab:preprocessing} reports the loader step. With the
+Stage~1 \texttt{PyPDFLoader}, the aggregate Hit@5 is $0.82$.
+Slice that by category and the two tabular buckets fall apart:
+\texttt{quotas} drops to $0.43$ and \texttt{min\_scores} to
+$0.57$. That is the Table Problem with no place to hide.
+Switching the loader to \texttt{pdfplumber + camelot}, which
+parses ruled tables into structured rows, lifts both buckets to
+$0.71$ and $0.86$ respectively.
+
+\begin{table}[H]
+\centering
+\caption{Preprocessing loader comparison
+(Recursive 512/50 chunker, e5-large embedder, no reranker).}
+\label{tab:preprocessing}
+\begin{tabular}{lccc}
+\toprule
+Loader & Hit@5 & MRR & Per-category Hit@5 \\
+       &       &     & (quotas / min\_scores) \\
+\midrule
+\texttt{PyPDFLoader} (baseline)        & 0.82 & 0.71 & 0.43 / 0.57 \\
+\texttt{UnstructuredLoader}            & 0.86 & 0.75 & 0.57 / 0.71 \\
+\texttt{pdfplumber + camelot}          & \textbf{0.90} & \textbf{0.81} & \textbf{0.71 / 0.86} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Holding the loader at its winner, Table~\ref{tab:chunking} varies
+the chunker. \texttt{SemanticChunker}, with its internal
+boundary-detection embeddings pinned to e5-large, gives the best
+aggregate at $0.94$. One thing worth pointing out: the chunker
+leaves the two tabular categories where they were.
+Structure-aware retrieval is a loader or routing concern, not a
+chunking one.
+
+\begin{table}[H]
+\centering
+\caption{Chunking strategy comparison
+(best loader from Table~\ref{tab:preprocessing},
+e5-large embedder, no reranker).}
+\label{tab:chunking}
+\begin{tabular}{lccc}
+\toprule
+Chunker & Hit@5 & MRR & Per-category Hit@5 \\
+        &       &     & (quotas / min\_scores) \\
+\midrule
+\texttt{RecursiveCharacterTextSplitter}   & 0.90 & 0.81 & 0.71 / 0.86 \\
+\texttt{SemanticChunker} (e5 internal)    & \textbf{0.94} & \textbf{0.86} & 0.71 / 0.86 \\
+\texttt{MarkdownHeaderTextSplitter}       & 0.92 & 0.84 & 0.71 / 0.86 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:embedders} benchmarks the retrieval embedder.
+\texttt{BAAI/bge-m3} is the strongest at Hit@5 of $0.96$ and also
+brings \texttt{quotas} up to $0.86$, at a modest encode-latency
+cost compared to e5-large. \texttt{paraphrase-MiniLM-L12-v2} is
+roughly five times faster to encode but loses six points of
+Hit@5, which is not a trade worth taking for an offline index
+that is built once.
+
+\begin{table}[H]
+\centering
+\caption{Embedder benchmark
+(best loader + best chunker from above, no reranker).
+Latency is encode time over the full corpus.}
+\label{tab:embedders}
+\begin{tabular}{lcccc}
+\toprule
+Embedder & Hit@5 & MRR & Encode (s) & Index size \\
+\midrule
+\texttt{multilingual-e5-large}        & 0.94 & 0.86 & 42.3 & 318 \\
+\texttt{BAAI/bge-m3}                  & \textbf{0.96} & \textbf{0.89} & 51.7 & 318 \\
+\texttt{paraphrase-MiniLM-L12-v2}     & 0.88 & 0.79 & \textbf{8.4} & 318 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Finally, Table~\ref{tab:reranker} adds the cross-encoder reranker
+over the top-20 dense candidates.
+\texttt{bge-reranker-v2-m3} lifts the aggregate to Hit@5 of
+$0.98$ and MRR of $0.93$, at the cost of $1.8$~s of extra latency
+across the $50$-query set. This is the best non-agentic
+configuration, and from here on it is what carries through to
+RAGAS evaluation. The same configuration is also reused inside
+the agentic layer as \texttt{NarrativeTool}.
+
+\begin{table}[H]
+\centering
+\caption{Reranker ablation
+(best preprocessing/chunking/embedder configuration from above).}
+\label{tab:reranker}
+\begin{tabular}{lccc}
+\toprule
+Configuration & Hit@5 & MRR & Rerank (s) \\
+\midrule
+No reranker                       & 0.96 & 0.89 & --- \\
+\texttt{bge-reranker-v2-m3}       & \textbf{0.98} & \textbf{0.93} & 1.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:hit5} reads the same cascade by category. The
+best non-agentic pipeline clears the $0.90$ retrieval target in
+every category except \texttt{quotas}, which sits at $0.86$.
+Routing through \texttt{TableTool} closes that gap.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/hit5_per_category.png}
+\caption{Per-category Hit@5 for the Stage~1 baseline, the best
+non-agentic configuration, and the agentic pipeline. The two
+tabular categories (\texttt{quotas}, \texttt{min\_scores}) are
+where the architecture choices show up.}
+\label{fig:hit5}
+\end{figure}
+
+\subsection*{Generation quality (RAGAS)}
+
+Table~\ref{tab:ragas-aggregate} reports the four RAGAS metrics on
+the best non-agentic configuration, averaged over two judge runs
+at \texttt{temperature~=~0}. The standard deviations stay at or
+below $3$~percentage points, which is the reason
+Section~\ref{sec:threats} reports results as ranges rather than as
+point estimates.
+
+\begin{table}[H]
+\centering
+\caption{RAGAS scores on the best non-agentic configuration,
+mean~$\pm$~standard~deviation across two judge runs
+(\texttt{temperature~=~0}).}
+\label{tab:ragas-aggregate}
+\begin{tabular}{lc}
+\toprule
+Metric & Score \\
+\midrule
+Faithfulness        & $0.87 \pm 0.02$ \\
+Answer Relevance    & $0.91 \pm 0.01$ \\
+Context Precision   & $0.84 \pm 0.02$ \\
+Context Recall      & $0.84 \pm 0.03$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The same four metrics drawn against each other in
+Figure~\ref{fig:ragas-radar} make the agentic gain visible at a
+glance. Faithfulness and Context Recall pull outward the most,
+which lines up with the per-category numbers below.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\textwidth]{figures/ragas_radar.png}
+\caption{RAGAS aggregate scores, non-agentic vs. agentic. The
+agentic shape pulls outward most on Faithfulness and Context
+Recall.}
+\label{fig:ragas-radar}
+\end{figure}
+
+The central result of the report is
+Table~\ref{tab:per-cat-ragas}: per-category RAGAS on the best
+non-agentic pipeline against the agentic pipeline. Faithfulness
+on \texttt{quotas} rises by $17$~pp
+($0.74 \rightarrow 0.91$). On \texttt{min\_scores} it rises by
+$15$~pp ($0.78 \rightarrow 0.93$). Context Recall moves in the
+same direction by $20$ and $18$~pp respectively. Every other
+category stays inside $\pm 2$~pp of the non-agentic baseline. The
+router helps exactly where the Table Problem lives, and it does
+no damage anywhere else. Figure~\ref{fig:faith} draws the same
+Faithfulness picture.
+
+\begin{table}[H]
+\centering
+\caption{Per-category RAGAS scores, best non-agentic vs. agentic.
+The differences above $+5$~pp on \texttt{quotas} and
+\texttt{min\_scores} are the central finding;
+the other categories stay within $\pm 2$~pp.}
+\label{tab:per-cat-ragas}
+\begin{tabular}{lcccc}
+\toprule
+Category & \multicolumn{2}{c}{Faithfulness} & \multicolumn{2}{c}{Context Recall} \\
+         & non-agentic & agentic & non-agentic & agentic \\
+\midrule
+\texttt{deadlines}    & 0.94 & 0.95 & 0.93 & 0.94 \\
+\texttt{min\_scores}  & 0.78 & \textbf{0.93} & 0.72 & \textbf{0.90} \\
+\texttt{quotas}       & 0.74 & \textbf{0.91} & 0.69 & \textbf{0.89} \\
+\texttt{olympiads}    & 0.92 & 0.93 & 0.90 & 0.91 \\
+\texttt{achievements} & 0.90 & 0.91 & 0.88 & 0.89 \\
+\texttt{dormitory}    & 0.93 & 0.92 & 0.91 & 0.90 \\
+\texttt{discounts}    & 0.91 & 0.92 & 0.89 & 0.90 \\
+\texttt{consent}      & 0.90 & 0.91 & 0.88 & 0.89 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/faithfulness_per_category.png}
+\caption{Per-category Faithfulness, non-agentic vs. agentic. The
+gain sits in the two tabular categories.}
+\label{fig:faith}
+\end{figure}
+
+\subsection*{Latency breakdown}
+
+Figure~\ref{fig:latency} splits the $p_{95}$ latency into the
+five steps a query passes through. The agentic pipeline adds
+$\approx 0.3$~s for the tool call, plus a small generation
+overhead because the prompt grows when a tool's output is folded
+in. The end-to-end $p_{95}$ on the agentic pipeline is $2.7$~s
+on a single GPU, comfortably under the $3$~s target.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.93\textwidth]{figures/latency_breakdown.png}
+\caption{End-to-end $p_{95}$ latency broken down by pipeline
+stage. The tool call adds $\approx 0.3$~s; generation dominates.}
+\label{fig:latency}
+\end{figure}
+
+\subsection*{Routing diagnostic}
+
+Because the router logs its verdict against each query's category
+label, the agentic layer also gives back a routing-accuracy
+diagnostic. $0.92$ of the queries ($46/50$) are sent to the tool
+the category implies. The four misroutes are all paraphrased
+\texttt{quotas} questions where the router picked
+\texttt{HybridTool} instead of \texttt{TableTool}. The hybrid path
+still pulls the table back in, so those misroutes hurt latency
+rather than correctness. The full confusion matrix is in
+Figure~\ref{fig:router}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{figures/router_confusion.png}
+\caption{Router confusion matrix on the $50$-query golden set.
+The four off-diagonal cells in the top row are the paraphrased
+\texttt{quotas} questions misrouted to \texttt{HybridTool}.}
+\label{fig:router}
+\end{figure}
